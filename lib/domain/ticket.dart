@@ -49,18 +49,53 @@ class Pick {
   );
 }
 
+enum BetSource {
+  unspecified('Unspecified'),
+  draftKings('DraftKings'),
+  fanDuel('FanDuel'),
+  betMgm('BetMGM'),
+  caesars('Caesars'),
+  fanatics('Fanatics'),
+  bet365('bet365'),
+  prizePicks('PrizePicks'),
+  underdog('Underdog'),
+  other('Other');
+
+  const BetSource(this.label);
+  final String label;
+
+  static BetSource read(Object? value) =>
+      values.where((source) => source.name == value).firstOrNull ?? unspecified;
+}
+
 class Ticket {
   final String id, title;
   final List<Pick> picks;
-  Ticket(this.id, this.title, this.picks);
+  final BetSource source;
+  Ticket(
+    this.id,
+    this.title,
+    this.picks, {
+    this.source = BetSource.unspecified,
+  });
+
+  String get displayTitle {
+    final kind = picks.length == 1
+        ? 'Single bet'
+        : '${picks.length}-leg parlay';
+    return source == BetSource.unspecified ? kind : '${source.label} · $kind';
+  }
+
   Map<String, dynamic> json() => {
     'id': id,
     'title': title,
+    'source': source.name,
     'picks': picks.map((e) => e.json()).toList(),
   };
   factory Ticket.read(Map m) => Ticket(
     m['id'],
     m['title'],
     (m['picks'] as List).map((e) => Pick.read(e)).toList(),
+    source: BetSource.read(m['source']),
   );
 }

@@ -1,3 +1,5 @@
+import 'bet_row.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/ticket.dart';
@@ -43,8 +45,8 @@ class _DashboardState extends State<Dashboard> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Delete ticket?'),
-        content: Text(t.title),
+        title: const Text('Delete bet?'),
+        content: Text(t.displayTitle),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
@@ -60,34 +62,8 @@ class _DashboardState extends State<Dashboard> {
     if (ok == true && mounted) model.remove(t);
   }
 
-  Widget row(Pick p) {
-    final s = model.scores[p.game];
-    final n = s?.read(p);
-    final stale = model.stale(p.game);
-    final time = s == null
-        ? ''
-        : TimeOfDay.fromDateTime(s.time).format(context);
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text('${p.name} · ${p.label}'),
-      subtitle: Text(
-        '${p.matchup} · ${stale ? "Stale / offline" : s?.status ?? "Waiting"}\n${s == null ? "No update yet" : "Updated $time"}',
-      ),
-      trailing: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            n?.toString() ?? '—',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          Text(stale ? 'Stale' : p.result(n, s?.done ?? false)),
-        ],
-      ),
-    );
-  }
-
   Widget card(Ticket t) {
-    final pinned = model.pinned == t.id;
+    final pinned = model.pinned.contains(t.id);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -97,7 +73,7 @@ class _DashboardState extends State<Dashboard> {
               children: [
                 Expanded(
                   child: Text(
-                    t.title,
+                    t.displayTitle,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
@@ -113,10 +89,16 @@ class _DashboardState extends State<Dashboard> {
                 ),
               ],
             ),
-            for (final p in t.picks) row(p),
+            if (t.picks.length > 1)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text('${model.count(t)} qualifying'),
+              ),
+            for (final p in t.picks)
+              BetRow(model.progress(p), model.scores[p.game]),
             if (!model.done(t))
               FilledButton.tonalIcon(
-                onPressed: pinned ? model.stop : () => model.pin(t),
+                onPressed: pinned ? () => model.stop(t.id) : () => model.pin(t),
                 icon: Icon(
                   pinned ? Icons.stop : Icons.notifications_active_outlined,
                 ),
@@ -134,7 +116,7 @@ class _DashboardState extends State<Dashboard> {
     if (!model.ready) return const Center(child: CircularProgressIndicator());
     if (model.broken) {
       return const Center(
-        child: Text('Cannot read local tickets. Nothing overwritten.'),
+        child: Text('Cannot read local bets. Nothing overwritten.'),
       );
     }
     final items = model.tickets.where((t) => model.done(t) == (page == 1));
@@ -164,7 +146,7 @@ class _DashboardState extends State<Dashboard> {
             const ListTile(
               title: Text('Lock screen privacy'),
               subtitle: Text(
-                'Starting an activity may reveal ticket details while locked. Only one ticket is pinned at a time.',
+                'Each tracked bet can show its details while locked.',
               ),
             ),
             const ListTile(
@@ -187,7 +169,7 @@ class _DashboardState extends State<Dashboard> {
                   Text(
                     page == 0
                         ? 'Track your first NBA game'
-                        : 'No finished tickets yet',
+                        : 'No finished bets yet',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   if (page == 0)
@@ -225,7 +207,7 @@ class _DashboardState extends State<Dashboard> {
           ? FloatingActionButton.extended(
               onPressed: () => edit(),
               icon: const Icon(Icons.add),
-              label: const Text('New ticket'),
+              label: const Text('New bet'),
             )
           : null,
       bottomNavigationBar: NavigationBar(

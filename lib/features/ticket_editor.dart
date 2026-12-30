@@ -13,13 +13,8 @@ class TicketEditor extends StatefulWidget {
 }
 
 class _TicketEditorState extends State<TicketEditor> {
-  late final title = TextEditingController(text: widget.ticket?.title ?? '');
+  late BetSource source = widget.ticket?.source ?? BetSource.unspecified;
   late final entries = <Pick>[...?widget.ticket?.picks];
-  @override
-  void dispose() {
-    title.dispose();
-    super.dispose();
-  }
 
   Future<void> add() async {
     final p = await Navigator.push<Pick>(
@@ -35,30 +30,34 @@ class _TicketEditorState extends State<TicketEditor> {
       context,
       Ticket(
         widget.ticket?.id ?? now.microsecondsSinceEpoch.toString(),
-        title.text.trim().isEmpty
-            ? 'NBA · ${MaterialLocalizations.of(context).formatShortDate(now)}'
-            : title.text.trim(),
+        widget.ticket?.title ?? 'NBA',
         entries,
+        source: source,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.ticket == null ? 'New ticket' : 'Edit ticket'),
-    ),
+    appBar: AppBar(title: Text(widget.ticket == null ? 'New bet' : 'Edit bet')),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          TextField(
-            controller: title,
-            maxLength: 48,
+          DropdownButtonFormField<BetSource>(
+            initialValue: source,
+            isExpanded: true,
             decoration: const InputDecoration(
-              labelText: 'Ticket name (optional)',
+              labelText: 'Sportsbook',
               border: OutlineInputBorder(),
             ),
+            items: [
+              for (final option in BetSource.values)
+                DropdownMenuItem(value: option, child: Text(option.label)),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => source = value);
+            },
           ),
           for (final (i, p) in entries.indexed)
             ListTile(
@@ -79,7 +78,7 @@ class _TicketEditorState extends State<TicketEditor> {
           const SizedBox(height: 12),
           FilledButton(
             onPressed: entries.isEmpty ? null : save,
-            child: const Text('Save ticket'),
+            child: const Text('Save bet'),
           ),
         ],
       ),

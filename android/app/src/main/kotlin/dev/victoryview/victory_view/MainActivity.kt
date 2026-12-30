@@ -17,9 +17,9 @@ class MainActivity : FlutterActivity() {
         MethodChannel(engine.dartExecutor.binaryMessenger, "victory_view/activity/v1")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "supported" -> result.success(Build.VERSION.SDK_INT >= 37)
+                    "supported" -> result.success(Build.VERSION.SDK_INT >= 36)
                     "end" -> {
-                        stopService(Intent(this, TrackingService::class.java))
+                        TrackingService.instance?.remove(call.arguments as String)
                         result.success(null)
                     }
                     "start", "update" -> {
@@ -60,9 +60,8 @@ class MainActivity : FlutterActivity() {
 
     private fun update(payload: String, result: MethodChannel.Result) {
         try {
-            if (!TrackingService.running) result.error("stopped", "Restart lock screen tracking", null)
+            if (TrackingService.instance?.update(payload) != true) result.error("stopped", "Restart lock screen tracking", null)
             else {
-                TicketNotification(this).update(payload)
                 result.success(null)
             }
         } catch (e: Exception) { result.error("update", e.message, null) }

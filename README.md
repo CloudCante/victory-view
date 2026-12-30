@@ -32,7 +32,17 @@ Review [CONTRIBUTING.md](CONTRIBUTING.md) and the mandatory engineering rules in
 
 ## First run
 
-Create a ticket, choose an NBA date, game, stat and subject, enter the line and add it. Repeat before saving. Edit a condition by removing it and adding its replacement. A finished game goes to History after its first successful refresh. Scheduled and live tickets stay on Active. Pull down to refresh. Stop lock screen tracking before leaving the phone unattended if the contents are private.
+Create a bet, optionally choose its sportsbook, choose an NBA date, game, stat and subject, enter the line and add it. The sportsbook label is stored locally; no sportsbook account is connected. Repeat before saving. Edit a condition by removing it and adding its replacement. A finished game goes to History after its first successful refresh. Scheduled and live tickets stay on Active. Pull down to refresh. Stop lock screen tracking before leaving the phone unattended if the contents are private.
+
+## Desktop design preview (Linux)
+
+The dedicated Victory View Pixel emulator has its own apps and ticket storage. From a graphical desktop terminal, run:
+
+```bash
+bash tool/design.sh
+```
+
+The script creates the `victory_view_design` AVD if missing (requires Android 36 Google APIs x86_64 image), boots it on emulator port 5560, verifies the AVD identity, and runs Flutter on that emulator only. It never selects a physical phone. Share the emulator window in Discord; press r in the Flutter terminal to hot reload, R to hot restart, and q to end the Flutter session. Close the emulator window when finished. The emulator uses real ESPN data and persists its own tickets. Android 36 is sufficient for UI work, but Samsung Now Bar and Android 17 lock-screen behavior still require the physical device.
 
 ## Hardware checks
 

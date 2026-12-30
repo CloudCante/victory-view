@@ -1,3 +1,5 @@
+import 'player_search.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/game.dart';
@@ -148,12 +150,10 @@ class _PickEditorState extends State<PickEditor> {
         stat = s;
       }),
     ),
-    menu(
-      stat.team ? 'Team' : 'Player',
-      names,
-      subject,
-      (id) => setState(() => subject = id),
-    ),
+    if (!stat.team)
+      PlayerSearch(names, subject, (id) => setState(() => subject = id))
+    else
+      menu('Team', names, subject, (id) => setState(() => subject = id)),
     if (stat != Stat.margin)
       menu(
         'Condition',

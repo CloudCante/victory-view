@@ -78,11 +78,26 @@ void main() {
     expect(saved.read(copy.picks.single), 18);
     expect(saved.done, isTrue);
   });
-  test('preview totals only finalized conditions', () {
+  test('sportsbook persists and legacy bets remain readable', () {
+    final legacy = ticket.json()..remove('source');
+    final restored = Ticket.read(legacy);
+    expect(restored.source, BetSource.unspecified);
+    expect(restored.title, 'Evening');
+    expect(restored.displayTitle, 'Single bet');
+    final sourced = Ticket('2', 'NBA', [pick], source: BetSource.draftKings);
+    final copy = Ticket.read(jsonDecode(jsonEncode(sourced.json())));
+    expect(copy.source, BetSource.draftKings);
+    expect(copy.displayTitle, 'DraftKings · Single bet');
     final tracker = Tracker();
-    expect(tracker.payload(ticket)['chip'], '0/1');
+    expect(tracker.payload(copy)['title'], 'DraftKings · Single bet');
+    expect(tracker.payload(copy)['summary'], contains('Brandon Miller'));
+    tracker.dispose();
+  });
+  test('single preview shows current score and integer goal', () {
+    final tracker = Tracker();
+    expect(tracker.payload(ticket)['chip'], '—/18');
     tracker.scores['g'] = Snapshot.capture(g, ticket.picks);
-    expect(tracker.payload(ticket)['chip'], '1/1');
+    expect(tracker.payload(ticket)['chip'], '18/18');
     tracker.dispose();
   });
 }

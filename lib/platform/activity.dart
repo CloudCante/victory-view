@@ -20,5 +20,5 @@ class Activity {
     await channel.invokeMethod<void>(start ? 'start' : 'update', data);
   }
 
-  Future<void> end() => channel.invokeMethod<void>('end');
+  Future<void> end(String id) => channel.invokeMethod<void>('end', id);
 }

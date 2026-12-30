@@ -1,3 +1,5 @@
+import '../domain/progress.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -22,7 +24,8 @@ class Tracker extends ChangeNotifier {
   final scores = <String, Snapshot>{};
   final failed = <String>{};
   bool ready = false, busy = false, broken = false;
-  String? warning, pinned;
+  String? warning;
+  final pinned = <String>{};
   int interval = 30;
   Timer? _timer;
   bool _again = false;
@@ -86,7 +89,7 @@ class Tracker extends ChangeNotifier {
   }
 
   void put(Ticket t) {
-    if (pinned == t.id) stop();
+    if (pinned.contains(t.id)) stop(t.id);
     tickets.removeWhere((item) => item.id == t.id);
     tickets.insert(0, t);
     _save();
@@ -99,7 +102,7 @@ class Tracker extends ChangeNotifier {
   }
 
   void remove(Ticket t) {
-    if (pinned == t.id) stop();
+    if (pinned.contains(t.id)) stop(t.id);
     tickets.remove(t);
     scores.removeWhere(
       (k, _) => !tickets.any((t) => t.picks.any((p) => p.game == k)),
@@ -145,10 +148,10 @@ class Tracker extends ChangeNotifier {
     try {
       await Future.wait(ids.map(_fetch));
       await _save();
-      final active = tickets.where((t) => t.id == pinned).firstOrNull;
-      if (active != null) {
+      for (final active in tickets.toList()) {
+        if (!pinned.contains(active.id)) continue;
         if (done(active)) {
-          await stop();
+          await stop(active.id);
         } else {
           await pin(active, start: false);
         }
@@ -163,20 +166,29 @@ class Tracker extends ChangeNotifier {
     }
   }
 
+  PickProgress progress(Pick p) {
+    final s = scores[p.game];
+    return PickProgress(p, s?.read(p), s?.done ?? false, stale(p.game));
+  }
+
+  String count(Ticket t) =>
+      '${t.picks.map(progress).where((p) => p.qualifies).length}/${t.picks.length}';
+
   Map payload(Ticket t) {
     final rows = <Map>[];
-    var met = 0;
+    final single = t.picks.length == 1;
     for (final p in t.picks) {
-      final s = scores[p.game];
-      final value = s?.read(p);
-      if (p.result(value, s?.done ?? false) == 'Met') met++;
+      final current = progress(p);
       rows.add({
         'name': p.name.split(' ').last,
         'label': p.label,
-        'value': stale(p.game) ? 'Stale' : value?.toString() ?? '—',
+        'value': current.display,
+        'standing': current.standing.name,
+        'fraction': current.fraction,
       });
     }
-    final chip = '$met/${rows.length}';
+    final first = t.picks.first;
+    final chip = single ? progress(first).display : count(t);
     final ids = t.picks.map((p) => p.game).toSet();
     final live = ids.where((id) => scores[id]?.phase == Phase.live).length;
     final status = ids.any(stale)
@@ -185,9 +197,12 @@ class Tracker extends ChangeNotifier {
         ? scores[ids.first]?.status ?? 'Waiting'
         : '$live live · ${ids.length} games';
     return {
-      'title': t.title,
+      'id': t.id,
+      'title': t.displayTitle,
       'chip': chip,
-      'summary': '$chip met · $status',
+      'summary': single
+          ? '${first.name} · ${first.label} · $chip · $status'
+          : '$chip · $status',
       'rows': rows,
     };
   }
@@ -195,19 +210,19 @@ class Tracker extends ChangeNotifier {
   Future<void> pin(Ticket t, {bool start = true}) async {
     try {
       await activity.publish(payload(t), start: start);
-      pinned = t.id;
+      if (start) pinned.add(t.id);
       warning = null;
     } on PlatformException catch (e) {
-      if (e.code == 'stopped') pinned = null;
+      if (e.code == 'stopped') pinned.remove(t.id);
       warning = e.message ?? e.code;
     }
     notifyListeners();
   }
 
-  Future<void> stop() async {
-    pinned = null;
+  Future<void> stop(String id) async {
+    pinned.remove(id);
     try {
-      await activity.end();
+      await activity.end(id);
     } on PlatformException catch (e) {
       warning = e.message ?? e.code;
     }
